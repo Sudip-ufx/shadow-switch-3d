@@ -1,0 +1,41 @@
+name: Smoke test live site
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'URL to smoke test'
+        required: false
+        default: 'https://sudip-ufx.github.io/shadow-switch-3d/'
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Playwright (skip browser download)
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+        run: npm i --no-save playwright@1.49.0
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run E2E smoke test
+        env:
+          LIVE_URL: ${{ github.event.inputs.url || 'https://sudip-ufx.github.io/shadow-switch-3d/' }}
+        run: node tests/e2e-live.mjs
+      - name: Upload screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-game-screenshot
+          path: tests/live-game.png

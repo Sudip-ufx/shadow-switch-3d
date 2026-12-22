@@ -3,5 +3,12 @@
   "private": true,
   "version": "0.1.0",
   "description": "Shadow Shift 3D — a 3D puzzle-platformer web game",
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "test": "node tests/run-all.js",
+    "test:live": "node tests/e2e-live.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.49.0"
+  }
 }
