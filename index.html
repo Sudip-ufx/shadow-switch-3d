@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e24">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Shadow Shift 3D — a 3D puzzle-platformer. Switch control between a character and its shadow to solve puzzles and reach the exit.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0e24'/%3E%3Ccircle cx='24' cy='24' r='11' fill='%2339e6ff'/%3E%3Cellipse cx='42' cy='44' rx='13' ry='9' fill='%23a06bff'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.json">
+<title>Shadow Shift 3D</title>
+<style>
+  :root{
+    --cyan:#39e6ff; --violet:#a06bff; --magenta:#ff5ec4;
+    --gold:#ffc63a; --gold-hi:#ffe89a; --gold-dk:#8a5200;
+    --ink:#050718; --night:#0a0d24; --panel:#101637;
+    --text:#eef2ff; --dim:#9aa4cc;
+    --danger:#ff5470; --ok:#3dffb0;
+    --line:rgba(150,175,255,.26);
+    --glass:rgba(10,13,36,.82);
+    --grad:linear-gradient(92deg,var(--cyan) 0%,var(--violet) 100%);
+    --gold-grad:linear-gradient(180deg,#ffe680 0%,#ffc63a 42%,#f2a10e 58%,#ffd257 100%);
+    --on-grad:#08112a;
+    --ui-scale:1;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  [hidden]{display:none !important;}
+  html,body{height:100%;}
+  body{
+    margin:0; overflow:hidden; background:var(--night); color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    height:100dvh; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+    touch-action:none; overscroll-behavior:none; -webkit-font-smoothing:antialiased;
+  }
+  #gl{position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none;}
+  button{font-family:inherit; -webkit-appearance:none; appearance:none;}
+  button:focus-visible{outline:3px solid var(--cyan); outline-offset:3px;}
+
+  /* ---------- Generic screen / overlay scaffolding ---------- */
+  .screen{
+    position:absolute; inset:0; z-index:30;
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    padding:calc(14px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom));
+    background:
+      radial-gradient(120% 90% at 50% 0%, rgba(57,230,255,.10), transparent 60%),
+      radial-gradient(100% 80% at 85% 100%, rgba(160,107,255,.12), transparent 55%),
+      linear-gradient(180deg, #0b0e24 0%, #070a1c 100%);
+    text-align:center;
+  }
+  .screen::before{ /* vignette */
+    content:""; position:absolute; inset:0; pointer-events:none;
+    background:radial-gradient(120% 120% at 50% 45%, transparent 55%, rgba(0,0,0,.55) 100%);
+  }
+  .screen > *{position:relative; z-index:1;}
+
+  .brand{display:flex; flex-direction:column; align-items:center; gap:2px; margin-bottom:8px;}
+  .brand .logo{
+    width:86px; height:86px; border-radius:24px; margin-bottom:10px;
+    background:var(--grad); box-shadow:0 0 40px rgba(57,230,255,.35), 0 12px 30px rgba(0,0,0,.5);
+    display:flex; align-items:center; justify-content:center; font-size:40px; font-weight:900;
+    color:var(--on-grad);
+  }
+  .brand h1{margin:0; font-size:30px; letter-spacing:.02em; font-weight:900;}
+  .brand .sub{margin:0; color:var(--dim); font-size:13px; font-weight:700; letter-spacing:.12em; text-transform:uppercase;}
+
+  .menuCol{display:flex; flex-direction:column; gap:12px; width:min(100%, 300px); margin-top:6px;}
+  .btn{
+    position:relative; cursor:pointer; border:none;
+    padding:16px 22px; border-radius:18px;
+    font-size:16px; font-weight:900; letter-spacing:.03em; color:var(--text);
+    background:linear-gradient(180deg, rgba(74,92,166,.55), rgba(10,14,38,.94));
+    border:1px solid rgba(150,175,255,.30);
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.18), inset 0 -5px 10px rgba(0,0,0,.45), 0 8px 20px rgba(0,0,0,.45);
+    transition:transform .06s ease, filter .12s ease;
+    display:flex; align-items:center; justify-content:center; gap:10px;
+  }
+  .btn:active{transform:scale(.97); filter:brightness(1.1);}
+  .btn.primary{background:var(--grad); color:var(--on-grad); border-color:rgba(255,255,255,.4);}
+  .btn.ghost{background:rgba(13,17,42,.7);}
+  .btn.small{padding:11px 16px; font-size:13.5px; border-radius:14px;}
+  .btn:disabled{opacity:.45; filter:saturate(.4); pointer-events:none;}
+  .btn .lbl{flex:1; text-align:center;}
+
+  .panel{
+    background:var(--glass); border:1px solid var(--line); border-radius:22px;
+    padding:18px; box-shadow:inset 0 1px 0 rgba(255,255,255,.12), 0 14px 40px rgba(0,0,0,.5);
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+  }
+
+  .titleSm{margin:0 0 14px; font-size:20px; font-weight:900; letter-spacing:.04em;}
+  .dim{color:var(--dim);}
+  .row{display:flex; align-items:center; gap:10px;}
+  .grow{flex:1;}
+
+  /* ---------- World select ---------- */
+  #worldGrid{display:flex; flex-direction:column; gap:14px; width:min(100%, 380px); max-height:74dvh; overflow-y:auto; margin-top:4px;}
+  .worldCard{
+    text-align:left; cursor:pointer; border-radius:20px; padding:16px;
+    border:1px solid var(--line); background:linear-gradient(160deg, rgba(30,38,80,.8), rgba(8,10,28,.92));
+    display:flex; flex-direction:column; gap:8px; position:relative; overflow:hidden;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.12), 0 10px 28px rgba(0,0,0,.45);
+    transition:transform .08s ease, border-color .15s ease;
+  }
+  .worldCard:active{transform:scale(.985);}
+  .worldCard.locked{filter:saturate(.25) brightness(.6);}
+  .worldCard .swatch{
+    position:absolute; right:-30px; top:-30px; width:150px; height:150px; border-radius:50%;
+    opacity:.45; filter:blur(6px); pointer-events:none;
+  }
+  .worldCard h3{margin:0; font-size:18px; font-weight:900; letter-spacing:.03em;}
+  .worldCard .wDesc{margin:0; font-size:12.5px; color:var(--dim); line-height:1.45;}
+  .worldCard .wMeta{display:flex; align-items:center; gap:8px; font-size:12px; font-weight:800; color:var(--dim);}
+  .starRow{display:inline-flex; gap:3px; font-size:14px;}
+  .slock{position:absolute; right:14px; top:12px; font-size:18px; opacity:.85;}
+
+  /* ---------- Level select ---------- */
+  #levelGrid{
+    display:grid; grid-template-columns:repeat(auto-fill, minmax(94px, 1fr));
+    gap:12px; width:min(100%, 460px); max-height:66dvh; overflow-y:auto; padding:4px 2px;
+  }
+  .lvlCard{
+    aspect-ratio:1/1; border-radius:18px; cursor:pointer; position:relative;
+    background:linear-gradient(180deg, rgba(40,52,108,.75), rgba(8,10,28,.95));
+    border:1px solid var(--line);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.14), 0 8px 20px rgba(0,0,0,.4);
+    transition:transform .08s ease;
+  }
+  .lvlCard:active{transform:scale(.96);}
+  .lvlCard .num{font-size:26px; font-weight:900;}
+  .lvlCard .stars{font-size:13px; letter-spacing:2px; color:var(--gold); text-shadow:0 0 8px rgba(255,198,58,.7);}
+  .lvlCard.locked{filter:saturate(.2) brightness(.55);}
+  .lvlCard.locked .num::after{content:" 🔒"; font-size:14px;}
+  .lvlCard.current{border-color:var(--cyan); box-shadow:0 0 0 2px rgba(57,230,255,.35), 0 8px 20px rgba(0,0,0,.4);}
+
+  /* ---------- HUD ---------- */
+  #hud{position:absolute; inset:0; z-index:20; pointer-events:none; display:none;}
+  #hud.on{display:block;}
+  #topBar{
+    position:absolute; top:0; left:0; right:0;
+    display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+    padding:calc(10px + env(safe-area-inset-top)) 12px 6px;
+    pointer-events:none;
+  }
+  .chip{
+    display:inline-flex; align-items:center; gap:6px;
+    background:linear-gradient(180deg, rgba(52,66,128,.55), var(--glass));
+    border:1px solid var(--line); border-radius:999px; padding:7px 13px;
+    font-size:12.5px; font-weight:800; letter-spacing:.05em; white-space:nowrap;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.16), 0 6px 18px rgba(0,0,0,.45);
+  }
+  #lvlChip{border-color:rgba(255,198,58,.4); color:#fff6dc;}
+  #gemChip .gemIcon{color:var(--cyan); font-size:14px;}
+  #timeChip{font-variant-numeric:tabular-nums;}
+  #entChip{
+    color:#0a0d24; border:none; background:var(--grad);
+    font-weight:900; text-transform:uppercase; letter-spacing:.08em;
+  }
+  #entChip.char{background:linear-gradient(92deg, #ffe89a, #ffb43a);}
+  #entChip.shadow{background:linear-gradient(92deg, #b18cff, #6f3bff);}
+  #pauseBtn{
+    pointer-events:auto; margin-left:auto; width:46px; height:46px; border-radius:50%;
+    font-size:17px; display:inline-flex; align-items:center; justify-content:center;
+    cursor:pointer; border:1px solid rgba(160,190,255,.38);
+    background:linear-gradient(180deg, rgba(74,92,166,.6), rgba(10,14,38,.96));
+    color:var(--text); box-shadow:inset 0 2px 0 rgba(255,255,255,.2), 0 5px 12px rgba(0,0,0,.5);
+  }
+
+  .ctrl{
+    position:absolute; pointer-events:auto; touch-action:none;
+    display:flex; align-items:center; justify-content:center;
+    border-radius:50%; cursor:pointer;
+    border:1px solid rgba(160,190,255,.35);
+    background:radial-gradient(circle at 35% 30%, rgba(90,110,190,.55), rgba(10,14,38,.9));
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.22), 0 8px 22px rgba(0,0,0,.5);
+    color:var(--text); font-weight:900; user-select:none;
+  }
+  .ctrl:active{filter:brightness(1.15);}
+  #joyZone{
+    position:absolute; left:0; bottom:0; width:46%; height:52%;
+    pointer-events:auto; touch-action:none;
+  }
+  #joyBase{
+    position:absolute; width:118px; height:118px; border-radius:50%;
+    border:2px solid rgba(150,175,255,.35);
+    background:radial-gradient(circle at center, rgba(60,75,150,.18), rgba(6,8,22,.25));
+    transform:translate(-50%,-50%); pointer-events:none;
+    box-shadow:0 0 30px rgba(0,0,0,.4);
+  }
+  #joyKnob{
+    position:absolute; width:54px; height:54px; border-radius:50%;
+    border:1px solid rgba(160,190,255,.5);
+    background:radial-gradient(circle at 35% 30%, rgba(140,165,255,.55), rgba(40,52,110,.95));
+    transform:translate(-50%,-50%); pointer-events:none;
+    box-shadow:0 4px 14px rgba(0,0,0,.45);
+  }
+  #jumpBtn{bottom:calc(26px + env(safe-area-inset-bottom)); right:calc(26px + env(safe-area-inset-right));}
+  #switchBtn{bottom:calc(138px + env(safe-area-inset-bottom)); right:calc(46px + env(safe-area-inset-right));}
+  #jumpBtn .k{font-size:30px; line-height:1;}
+  #switchBtn .k{font-size:15px; line-height:1.05; text-align:center;}
+  #switchBtn .k small{display:block; font-size:9px; letter-spacing:.12em; opacity:.8; margin-top:2px;}
+  body.lefty #jumpBtn{left:calc(26px + env(safe-area-inset-left)); right:auto;}
+  body.lefty #switchBtn{left:calc(46px + env(safe-area-inset-left)); right:auto;}
+  body.lefty #joyZone{left:auto; right:0;}
+  body.sizeS .ctrl{transform:scale(.84);}
+  body.sizeL .ctrl{transform:scale(1.14);}
+  #joyBase,#joyKnob{transform-origin:center;}
+
+  /* ---------- Banners / tutorial ---------- */
+  #tutBanner{
+    position:absolute; top:calc(64px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
+    z-index:22; max-width:min(86vw, 360px); pointer-events:none;
+    text-align:center; font-size:14px; font-weight:800; line-height:1.5;
+    padding:12px 18px; border-radius:16px;
+    background:var(--glass); border:1px solid var(--line);
+    box-shadow:0 10px 30px rgba(0,0,0,.5);
+    transition:opacity .3s ease, transform .3s ease;
+  }
+  #tutBanner.hide{opacity:0; transform:translateX(-50%) translateY(-8px);}
+
+  /* ---------- Overlays ---------- */
+  .overlay{position:absolute; inset:0; z-index:40; display:flex; align-items:center; justify-content:center; padding:20px;}
+  .overlay .back{position:absolute; inset:0; background:rgba(4,6,18,.72); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);}
+  .overlay .panel{width:min(100%, 340px); text-align:center; position:relative;}
+  .overlay .row{justify-content:center;}
+
+  #completeStars{display:flex; justify-content:center; gap:10px; font-size:44px; margin:6px 0 12px;}
+  #completeStars .st{color:#3a3f55; transition:transform .3s ease, color .2s ease; transform:scale(.5); opacity:.4;}
+  #completeStars .st.on{color:var(--gold); text-shadow:0 0 18px rgba(255,198,58,.9); transform:scale(1); opacity:1;}
+  #statsRow{display:flex; justify-content:center; gap:18px; margin:4px 0 16px; font-size:13px; font-weight:800; color:var(--dim);}
+  #statsRow b{color:var(--text); font-variant-numeric:tabular-nums;}
+
+  .seg{height:1px; margin:14px 0; background:linear-gradient(90deg, transparent, var(--line), transparent);}
+
+  /* ---------- Settings ---------- */
+  .settingRow{
+    display:flex; align-items:center; gap:12px; padding:10px 2px;
+    border-bottom:1px solid rgba(150,175,255,.12); text-align:left;
+  }
+  .settingRow:last-child{border-bottom:none;}
+  .settingRow .sc{flex:1; font-size:14.5px; font-weight:800;}
+  .settingRow .sd{display:block; font-size:11.5px; color:var(--dim); font-weight:600; margin-top:2px;}
+  .switchTgl{
+    width:56px; height:32px; border-radius:999px; position:relative; cursor:pointer; flex:0 0 auto;
+    background:rgba(60,72,130,.6); border:1px solid var(--line); transition:background .15s ease;
+  }
+  .switchTgl::after{
+    content:""; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%;
+    background:#cdd6ff; box-shadow:0 2px 6px rgba(0,0,0,.5); transition:left .15s ease, background .15s ease;
+  }
+  .switchTgl.on{background:var(--grad);}
+  .switchTgl.on::after{left:27px; background:#fff;}
+  .segBtns{display:flex; gap:6px; flex:0 0 auto;}
+  .segBtns .btn{padding:9px 12px; font-size:12.5px; border-radius:12px;}
+  .segBtns .btn.sel{background:var(--grad); color:var(--on-grad); border-color:rgba(255,255,255,.4);}
+
+  #errToast{
+    position:absolute; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); transform:translateX(-50%);
+    z-index:60; background:#2a0d1c; border:1px solid var(--danger); color:#ffd7dd;
+    padding:10px 16px; border-radius:14px; font-size:13px; font-weight:800;
+    max-width:88vw; text-align:center; display:none; box-shadow:0 8px 24px rgba(0,0,0,.55);
+  }
+  .fadeIn{animation:fadeIn .35s ease both;}
+  @keyframes fadeIn{from{opacity:0; transform:translateY(12px);} to{opacity:1; transform:none;}}
+</style>
+</head>
+<body>
+
+<canvas id="gl"></canvas>
+
+<div id="errToast"></div>
+
+<!-- ===================== HUD ===================== -->
+<div id="hud">
+  <div id="topBar">
+    <div class="chip" id="lvlChip"><span id="lvlLabel">W1-1</span></div>
+    <div class="chip" id="gemChip"><span class="gemIcon">◆</span><span id="gemCount">0/1</span></div>
+    <div class="chip" id="timeChip"><span id="timeLabel">0.0s</span></div>
+    <div class="chip" id="entChip">Character</div>
+    <button id="pauseBtn" aria-label="Pause">▮▮</button>
+  </div>
+
+  <div id="joyZone">
+    <div id="joyBase"></div>
+    <div id="joyKnob"></div>
+  </div>
+
+  <div class="ctrl" id="switchBtn" role="button" aria-label="Switch to shadow">
+    <span class="k">⇄<small>SWITCH</small></span>
+  </div>
+  <div class="ctrl" id="jumpBtn" role="button" aria-label="Jump">
+    <span class="k">⤒</span>
+  </div>
+
+  <div id="tutBanner" class="hide"></div>
+</div>
+
+<!-- ===================== Pause ===================== -->
+<div class="overlay" id="pauseOverlay" hidden>
+  <div class="back"></div>
+  <div class="panel fadeIn">
+    <h2 class="titleSm">Paused</h2>
+    <div class="menuCol" style="width:100%">
+      <button class="btn primary" id="resumeBtn"><span class="lbl">Resume</span></button>
+      <button class="btn" id="restartBtn"><span class="lbl">Restart Level</span></button>
+      <button class="btn ghost" id="pauseSettingsBtn"><span class="lbl">Settings</span></button>
+      <button class="btn ghost" id="quitBtn"><span class="lbl">Quit to Levels</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== Pause over settings ===================== -->
+<div class="overlay" id="settingsOverlay" hidden>
+  <div class="back"></div>
+  <div class="panel fadeIn">
+    <h2 class="titleSm">Settings</h2>
+    <div id="settingsList"></div>
+    <div class="seg"></div>
+    <div class="row">
+      <button class="btn primary small" id="settingsBackBtn"><span class="lbl">Back</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== Level complete ===================== -->
+<div class="overlay" id="completeOverlay" hidden>
+  <div class="back"></div>
+  <div class="panel fadeIn">
+    <h2 class="titleSm" id="completeTitle">Level Complete!</h2>
+    <div id="completeStars"><span class="st">★</span><span class="st">★</span><span class="st">★</span></div>
+    <div id="statsRow"><span>Time <b id="cTime">--</b></span><span>Gems <b id="cGem">--</b></span></div>
+    <div class="menuCol" style="width:100%">
+      <button class="btn primary" id="nextBtn"><span class="lbl">Next Level</span></button>
+      <button class="btn ghost" id="againBtn"><span class="lbl">Replay</span></button>
+      <button class="btn ghost" id="toLevelsBtn"><span class="lbl">Level Select</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== Main menu ===================== -->
+<div class="screen" id="menuScreen">
+  <div class="brand">
+    <div class="logo">⇄</div>
+    <h1>Shadow Shift</h1>
+    <p class="sub">3D Puzzle Platformer</p>
+  </div>
+  <div class="menuCol">
+    <button class="btn primary" id="continueBtn"><span class="lbl">Continue</span></button>
+    <button class="btn" id="worldsBtn"><span class="lbl">Worlds</span></button>
+    <button class="btn ghost" id="menuSettingsBtn"><span class="lbl">Settings</span></button>
+  </div>
+</div>
+
+<!-- ===================== Worlds ===================== -->
+<div class="screen" id="worldScreen" hidden>
+  <h2 class="titleSm">Choose a World</h2>
+  <div id="worldGrid"></div>
+  <button class="btn ghost small" id="worldBackBtn" style="margin-top:16px"><span class="lbl">← Back</span></button>
+</div>
+
+<!-- ===================== Levels ===================== -->
+<div class="screen" id="levelScreen" hidden>
+  <h2 class="titleSm" id="levelScreenTitle">World 1</h2>
+  <div id="levelGrid"></div>
+  <button class="btn ghost small" id="levelBackBtn" style="margin-top:16px"><span class="lbl">← Back</span></button>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

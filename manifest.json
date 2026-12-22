@@ -1,0 +1,18 @@
+{
+  "name": "Shadow Shift 3D",
+  "short_name": "Shadow Shift",
+  "description": "A 3D puzzle-platformer. Switch between a character and its shadow to solve puzzles.",
+  "start_url": ".",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b0e24",
+  "theme_color": "#0b0e24",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
