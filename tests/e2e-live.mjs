@@ -76,7 +76,7 @@ try {
     const read = (x, y) => {
       const px = new Uint8Array(4);
       gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-      return px[0] + px[1] + px[2] + px[3];
+      return [px[0], px[1], px[2], px[3]];
     };
     for (const [fx, fy] of [[0.5, 0.5], [0.3, 0.3], [0.7, 0.7], [0.2, 0.8], [0.8, 0.2]]) {
       samples.push(read(Math.floor(w * fx), Math.floor(h * fy)));
@@ -85,7 +85,7 @@ try {
   });
   console.log('canvas:', JSON.stringify(pixels));
   if (!pixels) problems.push('WebGL context unavailable');
-  else if (pixels.samples.every((s) => s === 0)) problems.push('canvas is blank (all sampled pixels zero)');
+  else if (pixels.samples.every((s) => s[0] + s[1] + s[2] + s[3] === 0)) problems.push('canvas is blank (all sampled pixels zero)');
 
   await page.click('#pauseBtn');
   await page.waitForTimeout(400);
