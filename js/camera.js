@@ -7,15 +7,16 @@ export class GameCamera {
     this.target = null;
     this.smooth = new THREE.Vector3();
     this.pulse = 0;
-    this.setLevel(level);
+    this.dist = 10;
+    this.pitch = 0.62;
+    this.yaw = Math.PI * 0.26;
+    if (level) this.setLevel(level);
   }
 
   setLevel(level) {
-    this.level = level;
+    if (!level) return;
     const size = Math.max(level.w, level.h);
     this.dist = THREE.MathUtils.clamp(size * 0.9, 8.5, 16);
-    this.pitch = 0.62;
-    this.yaw = Math.PI * 0.26;
   }
 
   focus(entity) {
