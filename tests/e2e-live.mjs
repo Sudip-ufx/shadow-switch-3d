@@ -77,7 +77,7 @@ try {
   problems.push('thrown: ' + e.message);
 }
 
-await page.screenshot({ path: 'live-game.png' });
+await page.screenshot({ path: 'tests/live-game.png' });
 
 if (problems.length) {
   console.log('PROBLEMS:\n' + problems.join('\n'));
