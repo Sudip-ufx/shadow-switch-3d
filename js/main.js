@@ -40,7 +40,10 @@ function boot() {
     window.addEventListener('resize', resize);
     resize();
 
-    const loop = (now) => game.frame(now);
+    const loop = (now) => {
+      game.frame(now);
+      requestAnimationFrame(loop);
+    };
     requestAnimationFrame(loop);
   } catch (e) {
     console.error(e);
