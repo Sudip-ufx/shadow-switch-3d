@@ -277,7 +277,16 @@ export class Game {
     const dt = Math.min(0.033, Math.max(0.0001, now - (this.last || now)));
     this.last = now;
     this.time += dt;
+    try {
+      this._frameInner(now, dt);
+    } catch (e) {
+      console.error('frame error', e);
+      if (typeof window !== 'undefined') window.__ssLastError = String((e && e.stack) || e);
+    }
+    this.renderer.render(this.scene, this.camera);
+  }
 
+  _frameInner(now, dt) {
     if (this.state === 'playing') {
       this._updatePlaying(dt);
     } else if (this.state === 'dead') {
@@ -303,8 +312,6 @@ export class Game {
     if (this.state === 'playing') {
       this.cam.update(dt, this.time);
     }
-
-    this.renderer.render(this.scene, this.camera);
   }
 
   _platformPos(def, t) {

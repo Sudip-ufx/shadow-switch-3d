@@ -81,11 +81,19 @@ try {
     for (const [fx, fy] of [[0.5, 0.5], [0.3, 0.3], [0.7, 0.7], [0.2, 0.8], [0.8, 0.2]]) {
       samples.push(read(Math.floor(w * fx), Math.floor(h * fy)));
     }
-    return { w, h, samples };
+    return { w, h, samples, lastError: window.__ssLastError || null };
   });
   console.log('canvas:', JSON.stringify(pixels));
   if (!pixels) problems.push('WebGL context unavailable');
+  else if (pixels.lastError) problems.push('frame loop error: ' + pixels.lastError);
   else if (pixels.samples.every((s) => s[0] + s[1] + s[2] + s[3] === 0)) problems.push('canvas is blank (all sampled pixels zero)');
+
+  // timer should be progressing (frame loop alive)
+  const t1 = parseFloat(await page.locator('#timeLabel').textContent());
+  await page.waitForTimeout(1200);
+  const t2 = parseFloat(await page.locator('#timeLabel').textContent());
+  console.log('timer progression:', t1, '->', t2);
+  if (!(t2 > t1)) problems.push('game timer is not advancing (frame loop likely dead)');
 
   await page.click('#pauseBtn');
   await page.waitForTimeout(400);
