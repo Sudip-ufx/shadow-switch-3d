@@ -66,6 +66,27 @@ try {
     await page.mouse.up();
     await page.waitForTimeout(800);
   }
+  // verify the WebGL canvas has actually painted 3D content
+  const pixels = await page.evaluate(() => {
+    const canvas = document.getElementById('gl');
+    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+    if (!gl) return null;
+    const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+    const samples = [];
+    const read = (x, y) => {
+      const px = new Uint8Array(4);
+      gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      return px[0] + px[1] + px[2] + px[3];
+    };
+    for (const [fx, fy] of [[0.5, 0.5], [0.3, 0.3], [0.7, 0.7], [0.2, 0.8], [0.8, 0.2]]) {
+      samples.push(read(Math.floor(w * fx), Math.floor(h * fy)));
+    }
+    return { w, h, samples };
+  });
+  console.log('canvas:', JSON.stringify(pixels));
+  if (!pixels) problems.push('WebGL context unavailable');
+  else if (pixels.samples.every((s) => s === 0)) problems.push('canvas is blank (all sampled pixels zero)');
+
   await page.click('#pauseBtn');
   await page.waitForTimeout(400);
   const pauseVisible = await page.locator('#pauseOverlay').isVisible();
